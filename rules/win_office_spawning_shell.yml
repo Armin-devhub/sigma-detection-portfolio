@@ -1,0 +1,39 @@
+title: Office Application Spawning a Shell
+id: 6b1f1d2a-0006-4a10-9a01-000000000006
+status: experimental
+description: >
+  Detects a Microsoft Office application (Word, Excel, PowerPoint, Outlook)
+  spawning a command shell or scripting host. This is a classic malicious-macro
+  / phishing execution chain - Office documents should rarely launch cmd or
+  PowerShell.
+references:
+  - https://attack.mitre.org/techniques/T1566/001/
+  - https://attack.mitre.org/techniques/T1059/
+author: Armi Fahim
+date: 2026/06/10
+tags:
+  - attack.execution
+  - attack.initial_access
+  - attack.t1566.001
+  - attack.t1059
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection:
+    ParentImage|endswith:
+      - '\winword.exe'
+      - '\excel.exe'
+      - '\powerpnt.exe'
+      - '\outlook.exe'
+    Image|endswith:
+      - '\cmd.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\wscript.exe'
+      - '\cscript.exe'
+      - '\mshta.exe'
+  condition: selection
+falsepositives:
+  - Rare legitimate Office add-ins or automation
+level: high

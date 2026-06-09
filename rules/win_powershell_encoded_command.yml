@@ -1,0 +1,34 @@
+title: Encoded PowerShell Command
+id: 6b1f1d2a-0002-4a10-9a01-000000000002
+status: experimental
+description: >
+  Detects PowerShell launched with an encoded command (-EncodedCommand / -enc),
+  a very common way attackers obfuscate scripts to evade simple keyword
+  detection and logging.
+references:
+  - https://attack.mitre.org/techniques/T1027/
+  - https://attack.mitre.org/techniques/T1059/001/
+author: Armi Fahim
+date: 2026/06/10
+tags:
+  - attack.defense_evasion
+  - attack.execution
+  - attack.t1027
+  - attack.t1059.001
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection:
+    Image|endswith:
+      - '\powershell.exe'
+      - '\pwsh.exe'
+  flags:
+    CommandLine|contains:
+      - ' -enc '
+      - ' -encodedcommand '
+      - ' -ec '
+  condition: selection and flags
+falsepositives:
+  - Some legitimate management tooling uses encoded commands - investigate the decoded payload
+level: high

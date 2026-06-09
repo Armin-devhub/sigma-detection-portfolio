@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Real host telemetry — never commit (the synthetic sample IS committed)
+test-data/sysmon/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

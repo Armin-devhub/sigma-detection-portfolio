@@ -1,0 +1,30 @@
+title: Certutil Download (LOLBin)
+id: 6b1f1d2a-0003-4a10-9a01-000000000003
+status: experimental
+description: >
+  Detects certutil.exe used to download a file. Certutil is a legitimate
+  Windows certificate utility abused as a "living off the land binary" (LOLBin)
+  to pull payloads from the internet while blending in.
+references:
+  - https://attack.mitre.org/techniques/T1105/
+  - https://lolbas-project.github.io/lolbas/Binaries/Certutil/
+author: Armi Fahim
+date: 2026/06/10
+tags:
+  - attack.command_and_control
+  - attack.t1105
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection:
+    Image|endswith: '\certutil.exe'
+  flags:
+    CommandLine|contains:
+      - 'urlcache'
+      - 'verifyctl'
+      - '-split'
+  condition: selection and flags
+falsepositives:
+  - Rare legitimate certificate operations
+level: high

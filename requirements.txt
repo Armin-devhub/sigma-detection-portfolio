@@ -1,0 +1,5 @@
+PyYAML>=6.0
+# Optional, for validating/converting rules to SIEM queries:
+#   pip install sigma-cli
+#   sigma check rules/
+#   sigma convert -t splunk rules/

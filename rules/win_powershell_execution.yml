@@ -1,0 +1,26 @@
+title: PowerShell Execution
+id: 6b1f1d2a-0001-4a10-9a01-000000000001
+status: experimental
+description: >
+  Detects execution of PowerShell. Broad/informational by itself - in a real
+  environment you would baseline expected PowerShell use and alert on anomalies
+  (see the encoded-command and download rules for higher-fidelity variants).
+references:
+  - https://attack.mitre.org/techniques/T1059/001/
+author: Armi Fahim
+date: 2026/06/10
+tags:
+  - attack.execution
+  - attack.t1059.001
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection:
+    Image|endswith:
+      - '\powershell.exe'
+      - '\pwsh.exe'
+  condition: selection
+falsepositives:
+  - Legitimate administration and scripting (very common)
+level: informational
