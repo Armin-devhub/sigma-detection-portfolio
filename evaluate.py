@@ -21,13 +21,19 @@ import yaml
 
 # --- Sysmon event parsing ----------------------------------------------------
 
-# Fields Sysmon writes for process-creation (EventID 1) and related events.
+# Fields Sysmon writes. EventID 1 = process creation; EventID 10 = process
+# access (one process opening another - e.g. reading lsass.exe memory).
 SYSMON_FIELDS = [
+    # EventID 1 (process creation)
     "RuleName", "UtcTime", "ProcessGuid", "ProcessId", "Image", "FileVersion",
     "Description", "Product", "Company", "OriginalFileName", "CommandLine",
     "CurrentDirectory", "User", "LogonGuid", "LogonId", "TerminalSessionId",
     "IntegrityLevel", "Hashes", "ParentProcessGuid", "ParentProcessId",
     "ParentImage", "ParentCommandLine", "ParentUser",
+    # EventID 10 (process access)
+    "SourceProcessGUID", "SourceProcessId", "SourceThreadId", "SourceImage",
+    "TargetProcessGUID", "TargetProcessId", "TargetImage", "GrantedAccess",
+    "CallTrace", "SourceUser", "TargetUser",
 ]
 _ALT = "|".join(re.escape(f) for f in sorted(SYSMON_FIELDS, key=len, reverse=True))
 _FIELD_RE = re.compile(rf"({_ALT}):\s+(.*?)(?=\s+(?:{_ALT}):\s+|$)")
@@ -37,6 +43,17 @@ def parse_event(line: str) -> dict:
     return {m.group(1): m.group(2).strip() for m in _FIELD_RE.finditer(line)}
 
 
+def describe_event(e: dict) -> str:
+    """Short human description, for either event type."""
+    if "Image" in e:
+        cmd = e.get("CommandLine", "")
+        return e["Image"] + ("  " + cmd[:90] if cmd else "")
+    if "TargetImage" in e:
+        return (f"{e.get('SourceImage','?')} -> {e.get('TargetImage','?')} "
+                f"(access {e.get('GrantedAccess','')})")
+    return str(e)[:90]
+
+
 def load_events(path: str) -> list[dict]:
     events = []
     with open(path, "r", encoding="utf-8", errors="replace") as fh:
@@ -44,7 +61,8 @@ def load_events(path: str) -> list[dict]:
             line = line.lstrip("﻿").rstrip("\n")
             if line.strip():
                 ev = parse_event(line)
-                if "Image" in ev:  # a process-creation style event
+                # keep process-creation (Image) and process-access (TargetImage)
+                if "Image" in ev or "TargetImage" in ev:
                     events.append(ev)
     return events
 
@@ -128,14 +146,20 @@ def rule_matches(event: dict, detection: dict) -> bool:
 
 # --- runner ------------------------------------------------------------------
 
+def collect_events(base: str | None = None) -> tuple[list[dict], list[str]]:
+    """Load all process events from test-data/. Returns (events, log_files)."""
+    base = base or os.path.dirname(os.path.abspath(__file__))
+    log_files = sorted(glob.glob(os.path.join(base, "test-data", "**", "*.log"), recursive=True))
+    events: list[dict] = []
+    for lf in log_files:
+        events.extend(load_events(lf))
+    return events, log_files
+
+
 def main() -> int:
     base = os.path.dirname(os.path.abspath(__file__))
     rule_files = sorted(glob.glob(os.path.join(base, "rules", "*.yml")))
-    log_files = sorted(glob.glob(os.path.join(base, "test-data", "**", "*.log"), recursive=True))
-
-    events = []
-    for lf in log_files:
-        events.extend(load_events(lf))
+    events, log_files = collect_events(base)
     print(f"Loaded {len(events)} process events from {len(log_files)} log file(s)\n")
 
     print(f"{'RULE':42} {'LEVEL':14} {'HITS':>5}")
@@ -151,7 +175,7 @@ def main() -> int:
         title = rule.get("title", os.path.basename(rf))[:40]
         print(f"{title:42} {rule.get('level','?'):14} {len(hits):>5}")
         for e in hits[:1]:
-            examples.append((rule.get("title", ""), e.get("Image", "") + "  " + e.get("CommandLine", "")[:70]))
+            examples.append((rule.get("title", ""), describe_event(e)))
 
     print("-" * 64)
     print(f"{'TOTAL':42} {'':14} {total_hits:>5}\n")

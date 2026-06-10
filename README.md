@@ -1,16 +1,18 @@
 # Sigma Detection Rule Portfolio
 
-A small library of **Sigma detection rules** for common Windows attacker
-behaviours, mapped to **MITRE ATT&CK** — plus a lightweight evaluator that
-**runs the rules against real Sysmon logs** so you can see them fire, not just
-validate YAML.
+A library of **Sigma detection rules** for common Windows attacker behaviours,
+mapped to **MITRE ATT&CK** — with a **desktop app** to read, write, edit, run,
+and convert them, plus an evaluator that **runs the rules against real Sysmon
+logs** so you can see them fire, not just validate YAML.
 
 Built as part of a SOC analyst / detection-engineering portfolio.
+
+![Sigma Rule Manager](docs/screenshot.png)
 
 ```
 ┌───────────────┐   ┌──────────────┐   ┌────────────────────┐
 │ Sysmon logs   │ → │ Sigma rules  │ → │ matches + severity │
-│ (EventID 1)   │   │ (this repo)  │   │  (evaluate.py)     │
+│ (EventID 1+10)│   │ (this repo)  │   │ (GUI or evaluate)  │
 └───────────────┘   └──────────────┘   └────────────────────┘
 ```
 
@@ -27,12 +29,38 @@ references, MITRE tags, false-positive notes, and a severity level.
 | System Discovery / Recon | T1033, T1082, T1016 | low | `whoami` / `systeminfo` / `ipconfig` / `net` recon |
 | Execution From Suspicious Path | T1036 | medium | Processes run from Temp / Downloads / AppData |
 | Office Application Spawning a Shell | T1566.001, T1059 | high | Word/Excel/Outlook launching cmd/PowerShell (macro chain) |
+| HackTool - Mimikatz Execution | T1003 | high | Mimikatz command-line arguments (`sekurlsa::`, etc.) |
+| LSASS Memory Access | T1003.001 | high | **Behavioural** — any process reading `lsass.exe` memory |
 
-## Testing — rules that actually fire
+The last two cover **credential dumping (T1003)** two ways: by *signature*
+(Mimikatz's command line) and by *behaviour* (reading LSASS memory, EventID 10).
+The behavioural one is harder to evade — it fires even if the attacker renames
+their tool, because they still have to touch LSASS.
+
+## Desktop app — Sigma Rule Manager
+
+A CustomTkinter GUI (`sigma_manager.py`) to manage the rules without touching a
+terminal:
+
+```powershell
+python -m sigma_manager
+```
+
+- **Read** — pick a rule to see a readable summary (title, level, MITRE, false
+  positives) plus its YAML
+- **Create / Edit / Delete** — write a new rule from a template, edit the YAML,
+  or remove a rule
+- **Run** — run the selected rule (or all rules) against your logs and see which
+  events matched, color-coded by severity
+- **Pick logs** — point it at any log file or folder (defaults to `test-data/`)
+- **Convert** — turn a rule into a real **Splunk SPL**, **Elastic**, or
+  **Sentinel KQL** query, demonstrating Sigma's "write once, run anywhere"
+
+## Testing — rules that actually fire (CLI)
 
 `evaluate.py` is a **lightweight Sigma evaluator** (not a full SIEM). It parses
-Sysmon process-creation events from the text logs in `test-data/` and matches
-each rule's detection logic against them, reporting hits and severity.
+Sysmon process-creation (EventID 1) and process-access (EventID 10) events from
+the logs in `test-data/` and matches each rule's detection logic against them.
 
 ```powershell
 python -m venv .venv
@@ -65,9 +93,11 @@ Supported Sigma subset: named selection blocks of `field[|modifier]: value|list`
 conditions (`and` / `or` / `not`, `N of ...`, `all of ...`). This covers the
 rules here; it is a learning tool, not a replacement for a SIEM backend.
 
-## Validating / converting rules (optional)
+## Converting rules to SIEM queries
 
-The rules are standard Sigma, so the official tooling works too:
+`sigma_convert.py` is a built-in (simplified) converter used by the GUI's
+**Convert** button — one Sigma rule → Splunk SPL / Elastic / Sentinel KQL. For
+the full spec, the official tooling works too (the rules are standard Sigma):
 
 ```powershell
 pip install sigma-cli
@@ -83,7 +113,9 @@ sigma-detection-portfolio/
 ├── test-data/
 │   ├── sample/                  # synthetic safe demo events (committed)
 │   └── sysmon/                  # real host logs (git-ignored)
-├── evaluate.py                  # lightweight Sigma evaluator
+├── sigma_manager.py             # desktop GUI (read/create/edit/delete/run/convert)
+├── sigma_convert.py             # Sigma -> Splunk/Elastic/Sentinel converter
+├── evaluate.py                  # lightweight Sigma evaluator (CLI)
 ├── requirements.txt
 └── README.md
 ```
